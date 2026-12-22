@@ -2,8 +2,10 @@ package com.mrerenk.mapdistancefix.util;
 
 import com.mojang.datafixers.util.Pair;
 import com.mrerenk.mapdistancefix.config.ModConfig;
+import java.util.Set;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -150,19 +152,29 @@ public final class MapItemSavedDataUtils {
             .append(distanceComponent);
     }
 
+    private static final Set<Identifier> SUPPORTED_STRUCTURES = Set.of(
+        Identifier.withDefaultNamespace("mansion"),
+        Identifier.withDefaultNamespace("monument"),
+        Identifier.withDefaultNamespace("red_x"),
+        Identifier.withDefaultNamespace("village_desert"),
+        Identifier.withDefaultNamespace("village_plains"),
+        Identifier.withDefaultNamespace("village_savanna"),
+        Identifier.withDefaultNamespace("village_snowy"),
+        Identifier.withDefaultNamespace("village_taiga"),
+        Identifier.withDefaultNamespace("jungle_temple"),
+        Identifier.withDefaultNamespace("swamp_hut"),
+        Identifier.withDefaultNamespace("trial_chambers"),
+        Identifier.withDefaultNamespace("abandoned_camp"),
+        Identifier.withDefaultNamespace("ancient_city"),
+        Identifier.withDefaultNamespace("desert_pyramid"),
+        Identifier.withDefaultNamespace("mineshaft"),
+        Identifier.withDefaultNamespace("ocean_ruin_warm")
+    );
+
     public static boolean isSupportedStructure(Holder<MapDecorationType> type) {
-        return (
-            type.value().equals(MapDecorationTypes.WOODLAND_MANSION.value()) ||
-            type.value().equals(MapDecorationTypes.OCEAN_MONUMENT.value()) ||
-            type.value().equals(MapDecorationTypes.RED_X.value()) ||
-            type.value().equals(MapDecorationTypes.DESERT_VILLAGE.value()) ||
-            type.value().equals(MapDecorationTypes.PLAINS_VILLAGE.value()) ||
-            type.value().equals(MapDecorationTypes.SAVANNA_VILLAGE.value()) ||
-            type.value().equals(MapDecorationTypes.SNOWY_VILLAGE.value()) ||
-            type.value().equals(MapDecorationTypes.TAIGA_VILLAGE.value()) ||
-            type.value().equals(MapDecorationTypes.JUNGLE_TEMPLE.value()) ||
-            type.value().equals(MapDecorationTypes.SWAMP_HUT.value()) ||
-            type.value().equals(MapDecorationTypes.TRIAL_CHAMBERS.value())
-        );
+        return type
+            .unwrapKey()
+            .map(key -> SUPPORTED_STRUCTURES.contains(key.identifier()))
+            .orElse(false);
     }
 }
