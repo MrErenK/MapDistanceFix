@@ -1,104 +1,173 @@
 package com.mrerenk.mapdistancefix.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mrerenk.mapdistancefix.config.ModConfig;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 
 public class MapDistanceFixCommand {
+
+    // Construct directly so the same bytecode works across 26.1-26.3 and 26.4+ where LEVEL_GAMEMASTERS moved.
+    private static final PermissionCheck GAMEMASTER_PERMISSION =
+        new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+
+    // 26.4+ requires SerializableArgument wrappers instead of raw Brigadier argument types.
+    private static final boolean USE_SERIALIZABLE_ARGUMENTS = hasClass(
+        "net.minecraft.commands.arguments.SerializableArgument"
+    );
 
     public static void register(
         CommandDispatcher<CommandSourceStack> dispatcher
     ) {
+        ModConfig defaults = new ModConfig();
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(
             "mapdistancefix"
-        ).requires(MapDistanceFixCommand::checkPermission);
+        ).requires(Commands.hasPermission(GAMEMASTER_PERMISSION));
 
-        // 1. Status Command
         root.then(
             Commands.literal("status").executes(
                 MapDistanceFixCommand::executeStatus
             )
         );
 
-        // 2. Reload Command
         root.then(
             Commands.literal("reload").executes(
                 MapDistanceFixCommand::executeReload
             )
         );
 
-        // 3. Config Commands
         LiteralArgumentBuilder<CommandSourceStack> configNode =
             Commands.literal("config");
 
-        // Booleans
-        registerBooleanConfig(configNode, "showDistance");
-        registerBooleanConfig(configNode, "showDistanceWhenOffMap");
-        registerBooleanConfig(configNode, "showDistanceInsideBoundaries");
-        registerBooleanConfig(configNode, "showStructureDistances");
-        registerBooleanConfig(configNode, "useShortUnits");
+        registerBooleanConfig(
+            configNode,
+            "showDistance",
+            ModConfig::isShowDistance,
+            ModConfig::setShowDistance,
+            defaults.isShowDistance()
+        );
+        registerBooleanConfig(
+            configNode,
+            "showDistanceWhenOffMap",
+            ModConfig::isShowDistanceWhenOffMap,
+            ModConfig::setShowDistanceWhenOffMap,
+            defaults.isShowDistanceWhenOffMap()
+        );
+        registerBooleanConfig(
+            configNode,
+            "showDistanceInsideBoundaries",
+            ModConfig::isShowDistanceInsideBoundaries,
+            ModConfig::setShowDistanceInsideBoundaries,
+            defaults.isShowDistanceInsideBoundaries()
+        );
+        registerBooleanConfig(
+            configNode,
+            "showStructureDistances",
+            ModConfig::isShowStructureDistances,
+            ModConfig::setShowStructureDistances,
+            defaults.isShowStructureDistances()
+        );
+        registerBooleanConfig(
+            configNode,
+            "useShortUnits",
+            ModConfig::isUseShortUnits,
+            ModConfig::setUseShortUnits,
+            defaults.isUseShortUnits()
+        );
 
-        // String
         configNode.then(
             Commands.literal("distanceFormat")
                 .then(
                     Commands.literal("get").executes(ctx ->
-                        executeGetConfig(ctx, "distanceFormat")
+                        sendGetResult(
+                            ctx,
+                            "distanceFormat",
+                            ModConfig::getDistanceFormat
+                        )
                     )
                 )
                 .then(
                     Commands.literal("set").then(
                         Commands.argument(
                             "value",
-                            StringArgumentType.string()
+                            stringArgument()
                         ).executes(ctx ->
-                            executeSetConfigString(
+                            applySet(
                                 ctx,
                                 "distanceFormat",
-                                StringArgumentType.getString(ctx, "value")
+                                StringArgumentType.getString(ctx, "value"),
+                                ModConfig::setDistanceFormat,
+                                ModConfig::getDistanceFormat
                             )
                         )
                     )
                 )
                 .then(
                     Commands.literal("reset").executes(ctx ->
-                        executeResetConfig(ctx, "distanceFormat")
+                        applyReset(
+                            ctx,
+                            "distanceFormat",
+                            defaults.getDistanceFormat(),
+                            ModConfig::setDistanceFormat
+                        )
                     )
                 )
         );
 
-        // Integer
         configNode.then(
             Commands.literal("shortUnitThreshold")
                 .then(
                     Commands.literal("get").executes(ctx ->
-                        executeGetConfig(ctx, "shortUnitThreshold")
+                        sendGetResult(
+                            ctx,
+                            "shortUnitThreshold",
+                            ModConfig::getShortUnitThreshold
+                        )
                     )
                 )
                 .then(
                     Commands.literal("set").then(
                         Commands.argument(
                             "value",
-                            IntegerArgumentType.integer()
+                            integerArgument(
+                                ModConfig.MIN_SHORT_UNIT_THRESHOLD,
+                                ModConfig.MAX_SHORT_UNIT_THRESHOLD
+                            )
                         ).executes(ctx ->
-                            executeSetConfigInt(
+                            applySet(
                                 ctx,
                                 "shortUnitThreshold",
-                                IntegerArgumentType.getInteger(ctx, "value")
+                                IntegerArgumentType.getInteger(ctx, "value"),
+                                ModConfig::setShortUnitThreshold,
+                                ModConfig::getShortUnitThreshold
                             )
                         )
                     )
                 )
                 .then(
                     Commands.literal("reset").executes(ctx ->
-                        executeResetConfig(ctx, "shortUnitThreshold")
+                        applyReset(
+                            ctx,
+                            "shortUnitThreshold",
+                            defaults.getShortUnitThreshold(),
+                            ModConfig::setShortUnitThreshold
+                        )
                     )
                 )
         );
@@ -106,89 +175,46 @@ public class MapDistanceFixCommand {
         root.then(configNode);
         var registeredRoot = dispatcher.register(root);
 
-        // Add "mdf" alias
         dispatcher.register(
             Commands.literal("mdf")
-                .requires(MapDistanceFixCommand::checkPermission)
+                .requires(Commands.hasPermission(GAMEMASTER_PERMISSION))
                 .redirect(registeredRoot)
         );
     }
 
-    private static boolean checkPermission(CommandSourceStack source) {
-        // Try 1.21 and below: CommandSourceStack.hasPermission(int)
-        for (String methodName : new String[] {
-            "hasPermission",
-            "method_9259",
-            "m_6761_",
-        }) {
-            try {
-                java.lang.reflect.Method hasPerm =
-                    CommandSourceStack.class.getMethod(methodName, int.class);
-                return (Boolean) hasPerm.invoke(source, 2);
-            } catch (Exception ignored) {}
-        }
-
-        // 1.21.1+ fallback: Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)
-        for (String fieldName : new String[] {
-            "LEVEL_GAMEMASTERS",
-            "field_31839",
-            "f_82103_",
-        }) {
-            try {
-                java.lang.reflect.Field field = Commands.class.getField(
-                    fieldName
-                );
-                Object permissionCheck = field.get(null);
-                for (java.lang.reflect.Method m : Commands.class.getMethods()) {
-                    if (
-                        m.getParameterCount() == 1 &&
-                        m.getParameterTypes()[0] == field.getType() &&
-                        java.util.function
-                            .Predicate.class.isAssignableFrom(m.getReturnType())
-                    ) {
-                        @SuppressWarnings("unchecked")
-                        java.util.function.Predicate<
-                            CommandSourceStack
-                        > predicate = (java.util.function.Predicate<
-                            CommandSourceStack
-                        >) m.invoke(null, permissionCheck);
-                        return predicate.test(source);
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-
-        return true;
-    }
-
     private static void registerBooleanConfig(
         LiteralArgumentBuilder<CommandSourceStack> node,
-        String name
+        String name,
+        Predicate<ModConfig> getter,
+        BiConsumer<ModConfig, Boolean> setter,
+        boolean defaultValue
     ) {
         node.then(
             Commands.literal(name)
                 .then(
                     Commands.literal("get").executes(ctx ->
-                        executeGetConfig(ctx, name)
+                        sendGetResult(ctx, name, getter::test)
                     )
                 )
                 .then(
                     Commands.literal("set").then(
                         Commands.argument(
                             "value",
-                            BoolArgumentType.bool()
+                            boolArgument()
                         ).executes(ctx ->
-                            executeSetConfigBool(
+                            applySet(
                                 ctx,
                                 name,
-                                BoolArgumentType.getBool(ctx, "value")
+                                BoolArgumentType.getBool(ctx, "value"),
+                                setter,
+                                getter::test
                             )
                         )
                     )
                 )
                 .then(
                     Commands.literal("reset").executes(ctx ->
-                        executeResetConfig(ctx, name)
+                        applyReset(ctx, name, defaultValue, setter)
                     )
                 )
         );
@@ -198,80 +224,56 @@ public class MapDistanceFixCommand {
         CommandContext<CommandSourceStack> context
     ) {
         ModConfig config = ModConfig.get();
-        context
-            .getSource()
-            .sendSuccess(
-                () -> Component.literal("MapDistanceFix Configuration Status:"),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- showDistance: " + config.isShowDistance()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- showDistanceWhenOffMap: " +
-                            config.isShowDistanceWhenOffMap()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- showDistanceInsideBoundaries: " +
-                            config.isShowDistanceInsideBoundaries()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- showStructureDistances: " +
-                            config.isShowStructureDistances()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- distanceFormat: " + config.getDistanceFormat()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- useShortUnits: " + config.isUseShortUnits()
-                    ),
-                false
-            );
-        context
-            .getSource()
-            .sendSuccess(
-                () ->
-                    Component.literal(
-                        "- shortUnitThreshold: " +
-                            config.getShortUnitThreshold()
-                    ),
-                false
-            );
+        MutableComponent message = Component.translatableWithFallback(
+            "command.mapdistancefix.status.header",
+            "MapDistanceFix Configuration Status:"
+        );
+        appendStatusEntry(message, "showDistance", config.isShowDistance());
+        appendStatusEntry(
+            message,
+            "showDistanceWhenOffMap",
+            config.isShowDistanceWhenOffMap()
+        );
+        appendStatusEntry(
+            message,
+            "showDistanceInsideBoundaries",
+            config.isShowDistanceInsideBoundaries()
+        );
+        appendStatusEntry(
+            message,
+            "showStructureDistances",
+            config.isShowStructureDistances()
+        );
+        appendStatusEntry(
+            message,
+            "distanceFormat",
+            config.getDistanceFormat()
+        );
+        appendStatusEntry(message, "useShortUnits", config.isUseShortUnits());
+        appendStatusEntry(
+            message,
+            "shortUnitThreshold",
+            config.getShortUnitThreshold()
+        );
+        context.getSource().sendSuccess(() -> message, false);
         return 1;
+    }
+
+    private static void appendStatusEntry(
+        MutableComponent message,
+        String option,
+        Object value
+    ) {
+        message
+            .append("\n")
+            .append(
+                Component.translatableWithFallback(
+                    "command.mapdistancefix.status.entry",
+                    "- %s: %s",
+                    option,
+                    String.valueOf(value)
+                )
+            );
     }
 
     private static int executeReload(
@@ -282,154 +284,130 @@ public class MapDistanceFixCommand {
             .getSource()
             .sendSuccess(
                 () ->
-                    Component.literal("MapDistanceFix configuration reloaded."),
+                    Component.translatableWithFallback(
+                        "command.mapdistancefix.reload.success",
+                        "MapDistanceFix configuration reloaded."
+                    ),
                 true
             );
         return 1;
     }
 
-    private static int executeGetConfig(
+    private static int sendGetResult(
         CommandContext<CommandSourceStack> context,
-        String option
+        String option,
+        Function<ModConfig, Object> getter
     ) {
-        ModConfig config = ModConfig.get();
-        Object value = switch (option) {
-            case "showDistance" -> config.isShowDistance();
-            case "showDistanceWhenOffMap" -> config.isShowDistanceWhenOffMap();
-            case "showDistanceInsideBoundaries" -> config.isShowDistanceInsideBoundaries();
-            case "showStructureDistances" -> config.isShowStructureDistances();
-            case "distanceFormat" -> config.getDistanceFormat();
-            case "useShortUnits" -> config.isUseShortUnits();
-            case "shortUnitThreshold" -> config.getShortUnitThreshold();
-            default -> "Unknown";
-        };
+        String value = String.valueOf(getter.apply(ModConfig.get()));
         context
             .getSource()
             .sendSuccess(
                 () ->
-                    Component.literal(
-                        option + " is currently set to: " + value
+                    Component.translatableWithFallback(
+                        "command.mapdistancefix.config.get",
+                        "%s is currently set to: %s",
+                        option,
+                        value
                     ),
                 false
             );
         return 1;
     }
 
-    private static int executeSetConfigBool(
+    private static <T> int applySet(
         CommandContext<CommandSourceStack> context,
         String option,
-        boolean value
+        T value,
+        BiConsumer<ModConfig, T> setter,
+        Function<ModConfig, Object> getter
     ) {
         ModConfig config = ModConfig.get();
-        switch (option) {
-            case "showDistance" -> config.setShowDistance(value);
-            case "showDistanceWhenOffMap" -> config.setShowDistanceWhenOffMap(
-                value
-            );
-            case "showDistanceInsideBoundaries" -> config.setShowDistanceInsideBoundaries(
-                value
-            );
-            case "showStructureDistances" -> config.setShowStructureDistances(
-                value
-            );
-            case "useShortUnits" -> config.setUseShortUnits(value);
-        }
+        setter.accept(config, value);
         config.save();
-        context
-            .getSource()
-            .sendSuccess(
-                () -> Component.literal("Set " + option + " to " + value),
-                true
-            );
-        return 1;
-    }
-
-    private static int executeSetConfigString(
-        CommandContext<CommandSourceStack> context,
-        String option,
-        String value
-    ) {
-        ModConfig config = ModConfig.get();
-        if ("distanceFormat".equals(option)) {
-            config.setDistanceFormat(value);
-        }
-        config.save();
-        context
-            .getSource()
-            .sendSuccess(
-                () -> Component.literal("Set " + option + " to " + value),
-                true
-            );
-        return 1;
-    }
-
-    private static int executeSetConfigInt(
-        CommandContext<CommandSourceStack> context,
-        String option,
-        int value
-    ) {
-        ModConfig config = ModConfig.get();
-        if ("shortUnitThreshold".equals(option)) {
-            config.setShortUnitThreshold(value);
-        }
-        config.save();
-        context
-            .getSource()
-            .sendSuccess(
-                () -> Component.literal("Set " + option + " to " + value),
-                true
-            );
-        return 1;
-    }
-
-    private static int executeResetConfig(
-        CommandContext<CommandSourceStack> context,
-        String option
-    ) {
-        ModConfig config = ModConfig.get();
-        ModConfig defaults = new ModConfig(); // new instance has default values
-        Object value = null;
-        switch (option) {
-            case "showDistance" -> {
-                value = defaults.isShowDistance();
-                config.setShowDistance((boolean) value);
-            }
-            case "showDistanceWhenOffMap" -> {
-                value = defaults.isShowDistanceWhenOffMap();
-                config.setShowDistanceWhenOffMap((boolean) value);
-            }
-            case "showDistanceInsideBoundaries" -> {
-                value = defaults.isShowDistanceInsideBoundaries();
-                config.setShowDistanceInsideBoundaries((boolean) value);
-            }
-            case "showStructureDistances" -> {
-                value = defaults.isShowStructureDistances();
-                config.setShowStructureDistances((boolean) value);
-            }
-            case "distanceFormat" -> {
-                value = defaults.getDistanceFormat();
-                config.setDistanceFormat((String) value);
-            }
-            case "useShortUnits" -> {
-                value = defaults.isUseShortUnits();
-                config.setUseShortUnits((boolean) value);
-            }
-            case "shortUnitThreshold" -> {
-                value = defaults.getShortUnitThreshold();
-                config.setShortUnitThreshold((int) value);
-            }
-        }
-        config.save();
-        final Object finalValue = value;
+        String appliedValue = String.valueOf(getter.apply(config));
         context
             .getSource()
             .sendSuccess(
                 () ->
-                    Component.literal(
-                        "Reset " + option + " to default: " + finalValue
+                    Component.translatableWithFallback(
+                        "command.mapdistancefix.config.set",
+                        "Set %s to %s",
+                        option,
+                        appliedValue
                     ),
                 true
             );
         return 1;
+    }
+
+    private static <T> int applyReset(
+        CommandContext<CommandSourceStack> context,
+        String option,
+        T defaultValue,
+        BiConsumer<ModConfig, T> setter
+    ) {
+        ModConfig config = ModConfig.get();
+        setter.accept(config, defaultValue);
+        config.save();
+        String finalValue = String.valueOf(defaultValue);
+        context
+            .getSource()
+            .sendSuccess(
+                () ->
+                    Component.translatableWithFallback(
+                        "command.mapdistancefix.config.reset",
+                        "Reset %s to default: %s",
+                        option,
+                        finalValue
+                    ),
+                true
+            );
+        return 1;
+    }
+
+    private static boolean hasClass(String className) {
+        try {
+            Class.forName(
+                className,
+                false,
+                MapDistanceFixCommand.class.getClassLoader()
+            );
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private static ArgumentType<Boolean> boolArgument() {
+        return USE_SERIALIZABLE_ARGUMENTS
+            ? Arguments264.bool()
+            : BoolArgumentType.bool();
+    }
+
+    private static ArgumentType<Integer> integerArgument(int min, int max) {
+        return USE_SERIALIZABLE_ARGUMENTS
+            ? Arguments264.integer(min, max)
+            : IntegerArgumentType.integer(min, max);
+    }
+
+    private static ArgumentType<String> stringArgument() {
+        return USE_SERIALIZABLE_ARGUMENTS
+            ? Arguments264.string()
+            : StringArgumentType.string();
+    }
+
+    private static final class Arguments264 {
+
+        private static ArgumentType<Boolean> bool() {
+            return BooleanArgument.bool();
+        }
+
+        private static ArgumentType<Integer> integer(int min, int max) {
+            return IntegerArgument.integer(min, max);
+        }
+
+        private static ArgumentType<String> string() {
+            return StringArgument.string();
+        }
     }
 }

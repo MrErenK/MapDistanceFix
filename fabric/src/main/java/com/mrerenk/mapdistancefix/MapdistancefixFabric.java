@@ -1,6 +1,7 @@
 package com.mrerenk.mapdistancefix;
 
 import com.mrerenk.mapdistancefix.command.MapDistanceFixCommand;
+import com.mrerenk.mapdistancefix.config.ModConfig;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.loader.api.FabricLoader;
@@ -23,6 +24,9 @@ public class MapdistancefixFabric implements ModInitializer {
             .orElse("Unknown");
 
         LOGGER.info("Initializing {} v{} (Fabric)", MOD_NAME, version);
+
+        ModConfig.setConfigDir(FabricLoader.getInstance().getConfigDir());
+        ModConfig.load();
 
         CommandRegistrationCallback.EVENT.register(
             (dispatcher, registryAccess, environment) -> {

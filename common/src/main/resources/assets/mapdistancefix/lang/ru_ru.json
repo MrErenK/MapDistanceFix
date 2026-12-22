@@ -13,14 +13,22 @@
   "config.mapdistancefix.option.showDistanceInsideBoundaries.tooltip": "Показывать расстояние, даже когда игрок находится в пределах карты",
 
   "config.mapdistancefix.option.distanceFormat": "Формат расстояния",
-  "config.mapdistancefix.option.distanceFormat.tooltip": "Строка формата для отображения расстояния. Используйте ％d для значения.\nПример: \"％dm\" будет выглядеть как \"100m\"",
+  "config.mapdistancefix.option.distanceFormat.tooltip": "Строка формата для отображения расстояния. Используйте %s для значения.\nПример: \"%s\" будет выглядеть как \"100m\"",
 
   "config.mapdistancefix.option.useShortUnits": "Сокращённые единицы",
   "config.mapdistancefix.option.useShortUnits.tooltip": "Использовать сокращения (например, \"1.5k\" вместо \"1500m\") для больших расстояний",
 
   "config.mapdistancefix.option.shortUnitThreshold": "Порог сокращения единиц",
   "config.mapdistancefix.option.shortUnitThreshold.tooltip": "Расстояние в блоках, при котором начинают использоваться сокращённые единицы",
+  "config.mapdistancefix.option.shortUnitThreshold.value": "%s блоков",
 
   "config.mapdistancefix.option.showStructureDistances": "Показывать расстояние до ближайшего строения",
-  "config.mapdistancefix.option.showStructureDistances.tooltip": "Показывать расстояние до ближайшего строения (особняк, монумент, деревня и т.д.) под стрелкой игрока вместо расстояния до центра карты"
+  "config.mapdistancefix.option.showStructureDistances.tooltip": "Показывать расстояние до ближайшего строения (особняк, монумент, деревня и т.д.) под стрелкой игрока вместо расстояния до центра карты",
+
+  "command.mapdistancefix.status.header": "Состояние конфигурации MapDistanceFix:",
+  "command.mapdistancefix.status.entry": "- %s: %s",
+  "command.mapdistancefix.reload.success": "Конфигурация MapDistanceFix перезагружена.",
+  "command.mapdistancefix.config.get": "%s сейчас имеет значение: %s",
+  "command.mapdistancefix.config.set": "Установлено %s: %s",
+  "command.mapdistancefix.config.reset": "Сброшено %s на значение по умолчанию: %s"
 }

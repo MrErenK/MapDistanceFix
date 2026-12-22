@@ -13,14 +13,22 @@
   "config.mapdistancefix.option.showDistanceInsideBoundaries.tooltip": "Oyuncu harita sınırları içinde olduğunda mesafeyi gösterir",
 
   "config.mapdistancefix.option.distanceFormat": "Mesafe Biçimi",
-  "config.mapdistancefix.option.distanceFormat.tooltip": "Mesafe gösterimi için format dizesi. ％d uzaklık değeri için kullanılır.\nÖrnek: \"％dm\" -> \"100m\" olarak gösterilir",
+  "config.mapdistancefix.option.distanceFormat.tooltip": "Mesafe gösterimi için format dizesi. %s uzaklık değeri için kullanılır.\nÖrnek: \"%s\" -> \"100m\" olarak gösterilir",
 
   "config.mapdistancefix.option.useShortUnits": "Kısa Birimleri Kullan",
   "config.mapdistancefix.option.useShortUnits.tooltip": "Büyük mesafeler için kısaltılmış birimleri kullan (örneğin \"1500m\" yerine \"1.5k\")",
 
   "config.mapdistancefix.option.shortUnitThreshold": "Kısa Birimlerin Eşiği",
   "config.mapdistancefix.option.shortUnitThreshold.tooltip": "Kısa birimlerin kullanılmaya başlanacağı blok mesafesi",
+  "config.mapdistancefix.option.shortUnitThreshold.value": "%s blok",
 
   "config.mapdistancefix.option.showStructureDistances": "En Yakın Yapıya Mesafeyi Göster",
-  "config.mapdistancefix.option.showStructureDistances.tooltip": "Harita merkezine olan mesafe yerine oyuncu okunun altında en yakın yapıya (malikane, anıt, köy vb.) olan mesafeyi gösterir"
+  "config.mapdistancefix.option.showStructureDistances.tooltip": "Harita merkezine olan mesafe yerine oyuncu okunun altında en yakın yapıya (malikane, anıt, köy vb.) olan mesafeyi gösterir",
+
+  "command.mapdistancefix.status.header": "MapDistanceFix Yapılandırma Durumu:",
+  "command.mapdistancefix.status.entry": "- %s: %s",
+  "command.mapdistancefix.reload.success": "MapDistanceFix yapılandırması yeniden yüklendi.",
+  "command.mapdistancefix.config.get": "%s şu anda şu değere ayarlı: %s",
+  "command.mapdistancefix.config.set": "%s değeri %s olarak ayarlandı",
+  "command.mapdistancefix.config.reset": "%s varsayılan değere sıfırlandı: %s"
 }

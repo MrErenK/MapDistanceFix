@@ -1,16 +1,17 @@
 # MapDistanceFix
 
-A very simple Minecraft mod that fixes map player indicators to always show the player's position and direction, even when outside map boundaries, making it much easier to navigate treasure maps and other map items.
+A very simple Minecraft mod for Fabric and NeoForge that fixes map player indicators to always show the player's position and direction, even when outside map boundaries, making it much easier to navigate treasure maps and other map items.
 
 ---
 
 ## Why This Mod?
 
-In vanilla Minecraft, when you're far from a map's boundaries, the player indicator either disappears entirely or shows as a generic "player_off_map" and "player_off_limits" decorations without directional information. This mod fixes that by:
+In vanilla Minecraft, when you are far from a map's boundaries, the player indicator either disappears entirely or shows as a generic `player_off_map` or `player_off_limits` icon without directional information. This mod fixes that by:
 
 1. Converting off-map player decorations to regular player decorations
-2. Maintaining correct rotation to show which direction you're facing
-3. Ensuring the player is always visible for better navigation.
+2. Maintaining correct rotation to show which direction you are facing, including in the Nether
+3. Keeping the player indicator visible regardless of distance from the map
+4. Optionally displaying the distance to the map center or nearest explorer map structure
 
 ---
 
@@ -18,41 +19,58 @@ In vanilla Minecraft, when you're far from a map's boundaries, the player indica
 
 ### Requirements
 
-- **Minecraft**: 1.21 or later
-- **Fabric Loader**: 0.18.4 or later
-- **Fabric API**: 0.102.0+1.21 or later
+- **Minecraft**: 26.1 or later, built against 26.4.1
+- **Fabric**: Fabric Loader 0.18.5 or later, plus Fabric API 0.144.3+26.1 or later
+- **NeoForge**: NeoForge 26.1 or later
+- **Optional UI Configuration**: [Cloth Config](https://modrinth.com/mod/cloth-config) on both Fabric and NeoForge, plus [Mod Menu](https://modrinth.com/mod/modmenu) on Fabric
 
 ### Steps
 
+#### Fabric
+
 1. Install [Fabric Loader](https://fabricmc.net/use/)
 2. Download [Fabric API](https://modrinth.com/mod/fabric-api)
-3. Download the latest release of MapDistanceFix
-4. Place both `.jar` files in your `mods` folder
-5. Launch Minecraft with the Fabric profile
+3. Download the Fabric build of MapDistanceFix
+4. Optionally install Cloth Config and Mod Menu for in-game GUI configuration
+5. Place the `.jar` files in your `mods` folder and launch Minecraft
+
+#### NeoForge
+
+1. Install [NeoForge](https://neoforged.net/)
+2. Download the NeoForge build of MapDistanceFix
+3. Optionally install Cloth Config to configure the mod from the NeoForge Mods screen
+4. Place the `.jar` files in your `mods` folder and launch Minecraft
+
+---
+
+## Configuration and Commands
+
+Configuration is stored in `config/mapdistancefix.json` and can be changed in-game via Cloth Config or through commands. Commands require gamemaster permission level.
+
+Both `/mapdistancefix` and the `/mdf` alias are supported:
+
+- `/mdf status`: Display all current configuration values
+- `/mdf reload`: Reload configuration from `config/mapdistancefix.json`
+- `/mdf config <option> get`: Get the current value of an option
+- `/mdf config <option> set <value>`: Update an option and save immediately
+- `/mdf config <option> reset`: Reset an option to its default value
+
+Available options:
+
+- `showDistance`: Boolean, default `true`
+- `showDistanceWhenOffMap`: Boolean, default `true`
+- `showDistanceInsideBoundaries`: Boolean, default `false`
+- `showStructureDistances`: Boolean, default `true`
+- `distanceFormat`: String, default `"%dm"`
+- `useShortUnits`: Boolean, default `true`
+- `shortUnitThreshold`: Integer from `100` to `10000`, default `1000`
 
 ---
 
 ## Compatibility
 
-- **Server Compatibility**: Does not work on vanilla servers. But if the mod is installed on the server, its not required to install on the client.
-- **Other Mods**: Should be compatible with most other mods that don't heavily modify maps.
-
----
-
-## Troubleshooting
-
-### Common Issues
-
-**Player decoration not showing**
-- The mod needs to see at least one regular player decoration first to cache the decoration type
-
-### Getting Help
-
-If you encounter issues:
-1. Check the latest logs for error messages
-2. Verify all dependencies are correctly installed
-3. Try with minimal mods to isolate conflicts
-4. Report issues on the [GitHub Issues page](https://github.com/mrerenk/MapDistanceFix/issues)
+- **Server Compatibility**: Does not work on vanilla servers. If the mod is installed on a Fabric or NeoForge server, clients do not need to install it.
+- **Other Mods**: Uses MixinExtras injectors to remain compatible with other mods that modify map decorations.
 
 ---
 
@@ -61,9 +79,8 @@ If you encounter issues:
 ### Development Setup
 
 1. Clone the repository: `git clone https://github.com/mrerenk/MapDistanceFix.git`
-2. Open in your favorite IDE (IntelliJ IDEA recommended)
-3. Run `./gradlew genEclipseRuns` or `./gradlew genIntellijRuns`
-4. Use the generated run configurations for testing
+2. Open the project in your IDE, such as IntelliJ IDEA
+3. Import the Gradle project and use the generated Fabric and NeoForge run configurations
 
 ### Building
 
@@ -71,25 +88,27 @@ If you encounter issues:
 ./gradlew build
 ```
 
-The built mod will be located in `build/libs/`
+Built jars are written per loader:
+
+- Fabric: `fabric/build/libs/`
+- NeoForge: `neoforge/build/libs/`
 
 ---
 
 ## Contributing
 
-Contributions are welcome! Here's how you can help:
+Contributions are welcome.
 
 ### Pull Requests
 
 - Follow existing code style and conventions
-- Add appropriate comments and documentation
-- Test thoroughly before submitting
-- Update README if adding new features
+- Test both Fabric and NeoForge builds before submitting
+- Update the README if adding new features
 
 ### Bug Reports
 
-- Use the GitHub Issues page
-- Include Minecraft version, mod version, and log files
+- Use the [GitHub Issues page](https://github.com/mrerenk/MapDistanceFix/issues)
+- Include Minecraft version, mod loader, mod version, and log files
 - Describe steps to reproduce the issue
 
 ---
@@ -102,13 +121,11 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for detai
 
 ## Acknowledgments
 
-- **mappings.dev** for the huge help with finding proper functions
-- **Fabric Team** for the excellent modding framework
+- **mappings.dev** for help finding mappings and signatures
+- **Fabric Team** and **NeoForged Team** for the modding frameworks
 - **Minecraft Community** for inspiration and feedback
 - **Contributors** who help improve this mod
 
-<br>
+Made by MrErenK for the Minecraft community.
 
-**Made with ❤️ by MrErenK for the Minecraft community**
-
-*For questions, suggestions, or support, feel free to open an issue on GitHub!*
+*For questions, suggestions, or support, feel free to open an issue on GitHub.*

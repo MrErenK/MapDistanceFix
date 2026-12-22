@@ -2,83 +2,131 @@ package com.mrerenk.mapdistancefix.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/**
- * Handles the loading, saving, and storing of Mod configuration values.
- */
 public class ModConfig {
 
-    private static final Path CONFIG_PATH = Paths.get(
-        "config",
-        "mapdistancefix.json"
+    public static final int MIN_SHORT_UNIT_THRESHOLD = 100;
+    public static final int MAX_SHORT_UNIT_THRESHOLD = 10000;
+    private static final String DEFAULT_DISTANCE_FORMAT = "%dm";
+    private static final String CONFIG_FILE_NAME = "mapdistancefix.json";
+    private static final Logger LOGGER = LoggerFactory.getLogger(
+        "MapDistanceFix"
     );
     private static final Gson GSON = new GsonBuilder()
         .setPrettyPrinting()
         .create();
 
-    private static ModConfig instance;
+    private static volatile Path configDir = Paths.get("config");
+    private static volatile ModConfig instance;
 
-    // Default configuration values
     private boolean showDistance = true;
     private boolean showDistanceWhenOffMap = true;
     private boolean showDistanceInsideBoundaries = false;
     private boolean showStructureDistances = true;
-    private String distanceFormat = "%dm";
+    private String distanceFormat = DEFAULT_DISTANCE_FORMAT;
     private boolean useShortUnits = true;
     private int shortUnitThreshold = 1000;
 
-    /**
-     * Gets the current configuration instance, loading it if necessary.
-     */
-    public static ModConfig get() {
-        if (instance == null) {
-            load();
+    public static void setConfigDir(Path dir) {
+        if (dir != null) {
+            configDir = dir;
         }
-        return instance;
     }
 
-    /**
-     * Loads the configuration from disk, or creates default if it doesn't exist.
-     */
-    public static void load() {
-        if (Files.exists(CONFIG_PATH)) {
-            try (FileReader reader = new FileReader(CONFIG_PATH.toFile())) {
-                instance = GSON.fromJson(reader, ModConfig.class);
+    private static Path getConfigPath() {
+        return configDir.resolve(CONFIG_FILE_NAME);
+    }
+
+    public static ModConfig get() {
+        ModConfig current = instance;
+        if (current == null) {
+            synchronized (ModConfig.class) {
+                current = instance;
+                if (current == null) {
+                    load();
+                    current = instance;
+                }
+            }
+        }
+        return current;
+    }
+
+    public static synchronized void load() {
+        Path configPath = getConfigPath();
+        if (Files.exists(configPath)) {
+            try (
+                Reader reader = Files.newBufferedReader(
+                    configPath,
+                    StandardCharsets.UTF_8
+                )
+            ) {
+                ModConfig loaded = GSON.fromJson(reader, ModConfig.class);
+                if (loaded == null) {
+                    loaded = new ModConfig();
+                }
+                loaded.sanitize();
+                instance = loaded;
             } catch (Exception e) {
-                System.err.println(
-                    "Failed to load MapDistanceFix config, using defaults."
+                LOGGER.error(
+                    "Failed to load MapDistanceFix config from {}, using defaults.",
+                    configPath,
+                    e
                 );
-                e.printStackTrace();
                 instance = new ModConfig();
             }
         } else {
-            instance = new ModConfig();
-            instance.save();
+            ModConfig defaults = new ModConfig();
+            defaults.save();
+            instance = defaults;
         }
     }
 
-    /**
-     * Saves the current configuration to disk.
-     */
     public void save() {
-        try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            try (FileWriter writer = new FileWriter(CONFIG_PATH.toFile())) {
-                GSON.toJson(this, writer);
+        synchronized (ModConfig.class) {
+            sanitize();
+            Path configPath = getConfigPath();
+            try {
+                Path parent = configPath.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                try (
+                    Writer writer = Files.newBufferedWriter(
+                        configPath,
+                        StandardCharsets.UTF_8
+                    )
+                ) {
+                    GSON.toJson(this, writer);
+                }
+            } catch (IOException e) {
+                LOGGER.error(
+                    "Failed to save MapDistanceFix config to {}.",
+                    configPath,
+                    e
+                );
             }
-        } catch (IOException e) {
-            System.err.println("Failed to save MapDistanceFix config!");
-            e.printStackTrace();
         }
     }
 
-    // --- Getters and Setters ---
+    private void sanitize() {
+        if (distanceFormat == null || distanceFormat.isEmpty()) {
+            distanceFormat = DEFAULT_DISTANCE_FORMAT;
+        }
+        shortUnitThreshold = Math.clamp(
+            shortUnitThreshold,
+            MIN_SHORT_UNIT_THRESHOLD,
+            MAX_SHORT_UNIT_THRESHOLD
+        );
+    }
 
     public boolean isShowDistance() {
         return showDistance;
@@ -119,7 +167,10 @@ public class ModConfig {
     }
 
     public void setDistanceFormat(String distanceFormat) {
-        this.distanceFormat = distanceFormat;
+        this.distanceFormat =
+            distanceFormat == null || distanceFormat.isEmpty()
+                ? DEFAULT_DISTANCE_FORMAT
+                : distanceFormat;
     }
 
     public boolean isUseShortUnits() {
@@ -135,6 +186,10 @@ public class ModConfig {
     }
 
     public void setShortUnitThreshold(int shortUnitThreshold) {
-        this.shortUnitThreshold = shortUnitThreshold;
+        this.shortUnitThreshold = Math.clamp(
+            shortUnitThreshold,
+            MIN_SHORT_UNIT_THRESHOLD,
+            MAX_SHORT_UNIT_THRESHOLD
+        );
     }
 }

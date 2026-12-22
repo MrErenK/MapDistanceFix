@@ -125,7 +125,9 @@ public class ModConfigScreen {
                 .setDefaultValue("%dm")
                 .setTooltip(
                     Component.translatable(
-                        "config.mapdistancefix.option.distanceFormat.tooltip"
+                        "config.mapdistancefix.option.distanceFormat.tooltip",
+                        "%d",
+                        "%dm"
                     )
                 )
                 .setSaveConsumer(config::setDistanceFormat)
@@ -159,8 +161,8 @@ public class ModConfigScreen {
                         "config.mapdistancefix.option.shortUnitThreshold"
                     ),
                     config.getShortUnitThreshold(),
-                    100,
-                    10000
+                    ModConfig.MIN_SHORT_UNIT_THRESHOLD,
+                    ModConfig.MAX_SHORT_UNIT_THRESHOLD
                 )
                 .setDefaultValue(1000)
                 .setTooltip(
@@ -169,7 +171,12 @@ public class ModConfigScreen {
                     )
                 )
                 .setSaveConsumer(config::setShortUnitThreshold)
-                .setTextGetter(value -> Component.literal(value + " blocks"))
+                .setTextGetter(value ->
+                    Component.translatable(
+                        "config.mapdistancefix.option.shortUnitThreshold.value",
+                        value
+                    )
+                )
                 .build()
         );
 

@@ -7,13 +7,9 @@ neoForge {
     neoFormVersion = neo_form_version
 }
 
-repositories {
-    maven { url "https://maven.shedaniel.me/" }
-    maven { url "https://maven.terraformersmc.com/" }
-}
-
 dependencies {
     compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.7'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.5.5'
     compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
 }
 
